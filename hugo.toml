@@ -25,9 +25,13 @@ theme = 'terminal'
     url = "/weeknotes/"
     weight = 5
   [[menu.main]]
+    name = "Learn"
+    url = "/learn/"
+    weight = 6
+  [[menu.main]]
     name = "Contact"
     url = "/contact"
-    weight = 6
+    weight = 7
 
 [params]
 CenterTheme = true

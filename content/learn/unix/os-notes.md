@@ -1,0 +1,284 @@
+---
+title: "Operating Systems Study Notes"
+date: "2026-11-30"
+description: "Notes from interactive hands-on learning of OS concepts, Linux commands, and shell mechanics"
+tags: ["os", "unix", "linux", "study-notes"]
+---
+
+## 1. Processes
+
+Everything running on your computer is a process. The Operating System (OS) manages them.
+
+### Key Concepts
+
+- **PID (Process ID):** A unique number assigned to every running process.
+- **PPID (Parent Process ID):** The PID of the process that spawned it. Processes create child processes.
+- **Process States:**
+  - `R` = Running (using the CPU)
+  - `S` = Sleeping (waiting for an event, using no CPU)
+  - `Z` = Zombie (exited, but parent hasn't cleaned it up yet)
+
+### Essential Commands
+
+```bash
+ps aux                # List all running processes
+ps --forest           # Show parent-child tree structure
+top / htop            # Real-time system monitor
+kill <PID>            # Send SIGTERM (politely ask to stop)
+kill -9 <PID>         # Send SIGKILL (force kill, uncatchable)
+```
+
+---
+
+## 2. Memory Management
+
+The OS gives every process its own isolated memory space, but physical RAM is shared.
+
+### Key Concepts
+
+- **Virtual Memory (VmSize):** The total address space a process *thinks* it owns.
+- **Physical RAM (VmRSS):** The actual RAM currently used by the process.
+- **Why is Virtual > Physical?**
+  The OS uses "lazy allocation." It promises memory but doesn't hand over real RAM pages until the process actually writes to them (Page Faults).
+
+### Essential Commands
+
+```bash
+free -h                           # System RAM overview
+cat /proc/<PID>/status | grep Vm  # Memory details of a specific process
+```
+
+---
+
+## 3. The Linux Shell & Command Line
+
+You asked about several core shell operators and commands. These are the foundation of Linux.
+
+### Pipes vs. Redirection (Concept Clarified)
+
+- **Pipe `|`:** Sends the output of one *command* as input to another *command*.
+  ```bash
+  ps aux | grep bash   # ps sends text to grep to filter
+  ```
+- **Redirection `>`:** Sends the output of a command to a *file* on disk (overwrites).
+  ```bash
+  ps aux > list.txt    # ps saves output to a file
+  ```
+- **Append `>>`:** Adds output to the end of a file without deleting the old content.
+- **Standard Error `2>/dev/null`:**
+  - `2>` redirects error messages.
+  - `/dev/null` is the "bit bucket" that throws data away.
+  - Combined: "If there's an error, hide it."
+
+### Shell Variables & Backgrounding
+
+- **`&` (Ampersand):** Runs a command in the *background*. Without it, the terminal waits for the command to finish. With `&`, you get your keyboard back immediately.
+- **`$!`:** A special shell variable that holds the **PID** of the very last background process you started (the one you ran with `&`).
+- **`$VAR` vs `VAR=value`:** `VAR=value` saves a value. `$VAR` retrieves it (e.g., `SLEEP_PID=$!` saves the PID into a variable named SLEEP_PID).
+
+### Common POSIX Commands
+
+*(POSIX is the standard Unix specification; these commands work on all Linux/macOS systems)*
+
+- `grep <text>`: Search/filter lines containing text.
+- `head -n`: Show the first N lines.
+- `tail -n`: Show the last N lines.
+- `sort`: Sort lines alphabetically or numerically.
+- `cut`: Extract specific columns from text.
+- `wc -l`: Count lines.
+- `find`: Search for files by name, size, or date.
+
+---
+
+## 4. File Systems
+
+In Unix, almost everything is a file.
+
+### Key Concepts
+
+- **Inodes:** The OS tracks files by an internal ID called an inode. Filenames are just human labels pointing to an inode.
+- **Flags:**
+  - `ls -i`: Print **i**nodes.
+  - `ls -l`: Print **l**ong details (permissions, size, date).
+
+### Reading Permissions
+
+Format: `[Type] [Owner] [Group] [Others]`
+Example: `-rw-r--r--`
+
+- **Type:** `-` = file, `d` = directory, `l` = symbolic link.
+- **rwx:** Read, Write, Execute.
+- **Numeric system:** `r=4`, `w=2`, `x=1`. Add them up (e.g., `rwx` = 7, `r--` = 4).
+
+### Changing Permissions (chmod)
+
+```bash
+chmod 755 filename   # Owner: rwx (7), Group: r-x (5), Others: r-x (5)
+```
+
+### Hard Links vs. Symbolic Links
+
+| Feature | Hard Link | Symbolic Link (Symlink) |
+| :--- | :--- | :--- |
+| **What is it?** | A second name for the exact same inode | A file storing a path to another file (like a shortcut) |
+| **Delete original?** | File stays alive (link count drops) | Symlink breaks (target is gone) |
+| **Crosses filesystems?** | No | Yes |
+
+### Creating Links
+
+```bash
+ln <original> <link_name>       # Create a Hard Link
+ln -s <original> <link_name>    # Create a Symbolic Link
+```
+
+---
+
+## 5. CPU Scheduling
+
+The OS decides which process gets the CPU and when.
+
+### Key Concepts
+
+- **Priority (`pri`):** The scheduler's view of importance (lower number = higher priority).
+- **Nice Value (`ni`):** A value from -20 (very high priority) to 19 (very low priority) that you can adjust.
+- **Multi-Core Note:** Nice values only limit a process when CPU is scarce. If you have free cores, a "low priority" process will still use 100% of one core.
+
+### Essential Commands
+
+```bash
+ps -eo pid,comm,pri,ni,%cpu --sort=-%cpu | head -5  # Top 5 CPU users
+renice 10 <PID>                                      # Lower priority of a process
+```
+
+---
+
+## 6. Inter-Process Communication (IPC)
+
+How do isolated processes talk to each other?
+
+1. **Pipes (`|`):** Connect output of one to input of another.
+2. **Files:** One writes to disk, another reads it.
+3. **Signals:** The OS sends messages to processes.
+   - `kill <PID>` (or `kill -TERM`): Sends **SIGTERM (15)**. Polite request to stop. Processes *can* catch/ignore this.
+   - `kill -9 <PID>`: Sends **SIGKILL**. The "nuclear option". Handled directly by the kernel, so it **cannot** be ignored or caught. The process is removed immediately.
+
+---
+
+## 7. System Calls
+
+Programs don't talk to the OS directly. They use **System Calls** (syscalls) — special functions that switch the CPU from "User Mode" to "Kernel Mode" to request services (open files, allocate memory, network I/O).
+
+### The Spy Tool: `strace`
+
+`strace` is a powerful debugging tool that intercepts system calls made by a program and prints them. It's like a window into the OS kernel.
+
+**Why use it?**
+
+- To see why a command is failing (permission denied? file not found?).
+- To see how much time a program spends waiting for disk or network (IO).
+- To debug programs when you don't have the source code.
+
+**Basic Usage:**
+
+```bash
+# Trace a new command
+strace cat /etc/hostname
+
+# Trace only specific calls (useful for less noise)
+strace -e trace=openat,read,write cat /etc/hostname
+
+# Attach to an ALREADY running process (like a background daemon)
+strace -p <PID>
+
+# Show the time spent in each call (great for performance bottlenecks)
+strace -T sleep 1
+```
+
+---
+
+## 8. The Linux Manual (`man`)
+
+When you don't know a command or need to find a specific flag, don't guess—check the manual. Every standard Linux command has a built-in manual page.
+
+### Key Commands
+
+- **`man <command>`:** Opens the manual for that command.
+  - *Example:* `man ls`, `man grep`, `man ps`.
+- **Navigation:**
+  - `Spacebar`: Scroll down one page.
+  - `q`: Quit and return to the prompt.
+  - `/ <word>`: Search for a word inside the manual (press `n` to find the next match).
+
+### System Call Manual
+
+- **`man 2 <syscall>`:** The number `2` refers to "System Calls" (Section 2 of the manual).
+  - *Example:* `man 2 read` explains exactly how the `read` system call works under the hood.
+
+---
+
+## 9. Disk I/O & The Page Cache
+
+Programs never talk to the disk directly. The OS sits in the middle with a **page cache** in RAM.
+
+### Key Concepts
+
+- **Page Cache:** When a program writes a file, data goes to RAM first. The OS flushes it to disk later in batches. This makes writes feel instant and lets the kernel optimize disk access.
+- **Cached Reads:** If a file is already in the page cache, reading it comes from RAM (~10 GB/s) instead of disk (~2 GB/s on NVMe, ~200 MB/s on HDD).
+- **`sync`:** Forces the OS to flush cached data to disk immediately. Use this when you need the guarantee the data survived a crash.
+- **`fsync()` (system call):** What `sync` does under the hood. Programs like databases call `fsync()` to ensure critical data hits disk.
+- **`oflag=direct` (dd flag):** Skips the page cache entirely. Useful for benchmarks or programs that manage their own caching.
+
+### Essential Commands
+
+```bash
+# Write a large file and time it (goes through cache)
+time dd if=/dev/zero of=test.tmp bs=1M count=100
+
+# Write with direct I/O (bypasses cache)
+time dd if=/dev/zero of=test.tmp bs=1M count=100 oflag=direct
+
+# Read a file (served from cache if already read)
+time dd if=test.tmp of=/dev/null bs=1M
+
+# Clear the page cache (forces next read from disk)
+echo 3 | sudo tee /proc/sys/vm/drop_caches
+
+# Watch real-time disk I/O per process
+sudo iotop -Pa
+```
+
+### Performance Proof (from experiments)
+
+| Operation | Speed | Source |
+|-----------|-------|--------|
+| Write (cached) | 1.7 GB/s | RAM page cache |
+| Write (direct) | 2.3 GB/s | NVMe disk (no cache overhead) |
+| Read (cold cache) | 2.1 GB/s | NVMe disk |
+| Read (warm cache) | **9.9 GB/s** | Page cache (RAM) |
+
+**Key insight:** The page cache is why your computer feels fast. Without it, every program would be waiting for the disk.
+
+---
+
+## 10. Swap
+
+When physical RAM is full, the OS needs a place to put data for programs that aren't actively being used.
+
+### Key Concepts
+
+- **Swap:** A region on the disk that acts as "emergency RAM."
+- **How it works (The Analogy):** RAM is your desk (fast). Swap is a filing cabinet across the room (slow). When the desk is full, you move papers you aren't using to the cabinet.
+- **Thrashing:** If the OS is constantly moving data back and forth between RAM and Swap instead of doing work, the system becomes incredibly slow.
+- **Swappiness:** A setting (0-100) that tells the kernel how eager it should be to use swap.
+  - `0` = "Don't touch swap unless RAM is literally empty."
+  - `60` = "Standard balance (your system's default)."
+  - `100` = "Aggressive swapper."
+- **VmSwap:** You can see how much of a specific process has moved to swap by checking `/proc/<PID>/status`.
+
+### Essential Commands
+
+```bash
+free -h                             # See total RAM and Swap usage
+cat /proc/sys/vm/swappiness         # Check how eager the OS is to use swap
+cat /proc/<PID>/status | grep Swap  # See how much of one process is in swap
+```
