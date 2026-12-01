@@ -334,3 +334,62 @@ cat /proc/sys/net/ipv4/ip_local_port_range  # See the range of ephemeral ports
 - **`closed`**: Sockets that have been closed by the program but the OS is still cleaning up the connection.
 - **`orphaned`**: Sockets with no parent process attached. `0` is ideal (means no abandoned network connections).
 - **`timewait`**: Sockets recently closed. The OS keeps them open briefly to catch any stray "reply" packets from the old conversation.
+
+---
+
+## 13. Process Inspection (`/proc` filesystem)
+
+Every running process has a virtual directory at `/proc/<PID>/` exposing its internal state to you in real time.
+
+### Key Files
+| Path | Meaning |
+|---|---|
+| `/proc/<PID>/fd/` | List of all open file descriptors (files, sockets, pipes) |
+| `/proc/<PID>/cmdline` | The exact command used to start the process |
+| `/proc/<PID>/status` | Memory usage, current state, parent PID, etc. |
+| `/proc/<PID>/environ` | Environment variables |
+| `/proc/<PID>/cwd` | Symlink to the process's current working directory |
+
+### Command Output Conventions
+- Most Linux commands (`ls`, `ss`, `grep`, `cat`) **do not print column headers**.
+- The column order is fixed and documented in the `man` page (e.g., `man ls`).
+- Exceptions like `ps` and `ss` print headers by default, but piping them through other tools often strips them.
+- When in doubt, run the command without pipes first to see the headers, or check `man <command>`.
+
+---
+
+## 14. DNS (Domain Name System)
+
+The "phonebook" of the internet. It translates human-readable names (like `google.com`) into machine-readable IP addresses (like `142.250.206.14`).
+
+### The Lookup Journey
+1. **Local Cache:** Your OS checks if it already knows the answer (stored in `systemd-resolved` at `127.0.0.53`).
+2. **Stub Resolver:** If not cached, your computer asks its local resolver.
+3. **Router / ISP DNS:** The local resolver asks your router (`192.168.1.1`) or your ISP's public DNS server (e.g., Google's `8.8.8.8`).
+4. **The Internet DNS Hierarchy:** The public DNS server traverses the DNS tree:
+   - **Root Servers** (`.`) -> "I don't know Google, but ask the `.com` servers."
+   - **TLD Servers** (`.com`) -> "I don't know Google's IP, but ask their specific authoritative server."
+   - **Authoritative Servers** (`google.com`) -> "Here is the IP: 142.250.206.14."
+
+### Essential Commands
+```bash
+dig google.com +short    # Just give me the IP (quiet mode)
+dig google.com           # Show the full detailed "receipt" of the query
+dig +trace google.com    # Follow the entire "hop by hop" journey from Root to final IP
+```
+
+---
+
+## 15. TCP Connections & HTTP (In Progress)
+
+*Last session ended before this step.*
+
+**Next Experiment:** Using `curl -v` to see the TCP 3-way handshake and the HTTP request headers in real-time.
+
+---
+
+## 15. TCP Connections & HTTP (In Progress)
+
+*Last session ended before this step.*
+
+**Next Experiment:** Using `curl -v` to see the TCP 3-way handshake and the HTTP request headers in real-time.
