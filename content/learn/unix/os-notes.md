@@ -282,3 +282,55 @@ free -h                             # See total RAM and Swap usage
 cat /proc/sys/vm/swappiness         # Check how eager the OS is to use swap
 cat /proc/<PID>/status | grep Swap  # See how much of one process is in swap
 ```
+
+---
+
+## 11. Namespaces & Containers
+Containers (Docker, Kubernetes) are not full virtual machines. They are just normal processes wearing "masks" created by the kernel. These masks are called **Namespaces**.
+
+### Key Concepts
+- **Namespace:** A "bubble" or isolation layer. A process inside a namespace sees only what the OS lets it see.
+- **The illusion of isolation:** Inside the bubble, you have your own hostname, your own root directory, and your own network card. Outside the bubble, you're just another user on the same computer.
+
+### Types of Namespaces
+| Namespace | What it isolates |
+| :--- | :--- |
+| **`pid`** | Processes. You can't see or kill processes outside your bubble. |
+| **`mnt`** | Mounts (Filesystem). You have a different `/` root directory. |
+| **`net`** | Network. You have your own IP addresses and ports. |
+| **`uts`** | Hostname. You can have a different computer name. |
+| **`user`** | Permissions. You can be "root" inside a container but a regular user outside. |
+| **`cgroup`** | Resources. Limits how much CPU/RAM a process can use. |
+
+### Essential Commands
+```bash
+ls -l /proc/1/ns/                  # See the "ID tags" of the main system process
+sudo unshare --uts hostname foobar # Create a new Hostname bubble and change it
+sudo unshare --mount ...           # Create a new Filesystem bubble
+```
+
+---
+
+## 12. Networking (Sockets & Ports)
+
+When two programs talk over the network, the OS needs a way to deliver data to the right application.
+
+### Key Concepts
+- **IP Address:** The address of the building (the computer).
+- **Port:** The apartment number inside the building. Ports are numbers from 1 to 65535.
+- **Socket:** The full address: `IP + Port`.
+- **Ephemeral Ports:** Temporary ports used by the *client* (your machine) when making outbound connections. They are randomly chosen from a specific range to ensure replies go to the right program.
+
+### Essential Commands
+```bash
+ss -tulnp            # List all open listening ports
+ss -t state established  # Show active connections
+ss -s                # Socket summary (dashboard)
+cat /proc/sys/net/ipv4/ip_local_port_range  # See the range of ephemeral ports
+```
+
+### `ss -s` (Socket Summary) Breakdown
+- **`estab`**: **Estab**lished connections. Active conversations happening right now.
+- **`closed`**: Sockets that have been closed by the program but the OS is still cleaning up the connection.
+- **`orphaned`**: Sockets with no parent process attached. `0` is ideal (means no abandoned network connections).
+- **`timewait`**: Sockets recently closed. The OS keeps them open briefly to catch any stray "reply" packets from the old conversation.
