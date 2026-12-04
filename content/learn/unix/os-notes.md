@@ -380,16 +380,81 @@ dig +trace google.com    # Follow the entire "hop by hop" journey from Root to f
 
 ---
 
-## 15. TCP Connections & HTTP (In Progress)
+## 15. TCP Connections & HTTP
 
-*Last session ended before this step.*
+The full request flow: **DNS → TCP Handshake → TLS Handshake → HTTP Request → Response**
 
-**Next Experiment:** Using `curl -v` to see the TCP 3-way handshake and the HTTP request headers in real-time.
+### The Flow (step by step)
 
----
+1. **DNS Resolution:** curl resolves `httpbin.org` to an IP address (IPv6 first, then IPv4 fallback)
+2. **TCP 3-Way Handshake:** Client sends SYN → Server replies SYN-ACK → Client sends ACK. The kernel handles this; curl just prints `Connected` when done.
+3. **TLS Handshake (Encryption):** Sets up a secure channel before any HTTP data is sent:
+   - `Client Hello`: Your machine proposes TLS version and supported encryption methods
+   - `Server Hello`: Server picks the encryption method
+   - `Certificate`: Server sends its digital ID (public key cert)
+   - `CERT verify` + `Finished`: Server proves it owns the cert; both sides confirm — encryption channel is open
+4. **HTTP Request:** curl sends the actual HTTP request (GET, POST, etc.)
+5. **HTTP Response:** Server replies with status code, headers, and body
 
-## 15. TCP Connections & HTTP (In Progress)
+### `curl -v` Output Legend
 
-*Last session ended before this step.*
+| Prefix | Meaning |
+|--------|---------|
+| `* message` | curl's own info messages (connection, TLS steps) |
+| `< header` | Response headers **from** the server |
+| `> header` | Request headers curl **sent** to the server |
+| Progress bar line | Download stats (disable with `-s` silent flag) |
 
-**Next Experiment:** Using `curl -v` to see the TCP 3-way handshake and the HTTP request headers in real-time.
+### HTTP Status Codes
+
+| Code | Meaning |
+|------|---------|
+| 200 | Success — resource found |
+| 301/302 | Redirect — go somewhere else |
+| 400 | Bad Request — your request was malformed |
+| 403 | Forbidden — you lack permission |
+| 404 | Not Found — resource doesn't exist |
+| 500 | Internal Server Error — server crashed |
+
+### HTTP/2 vs HTTP/1.1
+
+- `ALPN` (Application Layer Protocol Negotiation) lets client and server agree on which HTTP version to use
+- HTTP/2 multiplexes multiple requests over one connection (faster, less overhead)
+- HTTP/1.1 sends one request per connection (or pipelines them)
+
+### Connection Reuse
+
+- `Connection #0 to host ... left intact` — curl keeps the TLS connection open
+- If you make another request to the same server, it reuses the connection instead of re-negotiating encryption
+- This is called **connection pooling** or **keep-alive**
+
+### Essential Commands
+
+```bash
+# See the full connection flow (first 30 lines = DNS, TCP, TLS handshake)
+curl -v https://httpbin.org/get 2>&1 | head -30
+
+# See the HTTP request/response (last 30 lines)
+curl -v https://httpbin.org/get 2>&1 | tail -30
+
+# Silent mode (no progress bar, only error messages)
+curl -s https://httpbin.org/get
+
+# See only headers (no body)
+curl -I https://httpbin.org/get
+
+# Custom headers (e.g., User-Agent spoofing)
+curl -H "User-Agent: MyBrowser" https://httpbin.org/get
+
+# POST with data
+curl -d '{"key":"value"}' -H "Content-Type: application/json" https://httpbin.org/post
+```
+
+### Key Insight
+
+Every web request is layers of protocols stacked on top of each other:
+- **DNS** finds the address
+- **TCP** guarantees delivery
+- **TLS** encrypts the channel
+- **HTTP** carries the actual request and response
+- The **kernel** handles TCP/TLS; **curl** (or your browser) handles HTTP
